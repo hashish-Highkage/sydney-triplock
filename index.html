@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src 'self' https://tight-wildflower-c109.ashishsubedi313.workers.dev https://*.basemaps.cartocdn.com; object-src 'none'; base-uri 'self';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TripLock — All Sydney Trains + Gemini Time Coach</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -1314,6 +1315,18 @@
       return new Date(ts).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase();
     }
     function fmtOffset(min) { return fmtClock(Date.now() + min * 60000); }
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+    function safeHttpsUrl(url) {
+      const s = String(url || '').trim();
+      return /^https:\/\//i.test(s) ? escapeHtml(s) : '';
+    }
     function getLineStyle(lineId) {
       if (LINE_MAP[lineId]) return LINE_MAP[lineId];
       const upper = String(lineId || '').toUpperCase().trim();
@@ -1368,7 +1381,7 @@
             isUser
               ? 'bg-sky-500 text-slate-950 font-medium rounded-br-sm'
               : 'bg-slate-950 border border-slate-800 text-slate-200 rounded-bl-sm'
-          }">${m.text}</div>
+          }">${isUser ? escapeHtml(m.text) : m.text}</div>
         </div>`;
       }).join('');
       log.scrollTop = log.scrollHeight;
@@ -3627,7 +3640,7 @@
       } catch (err) {
         if (note) note.textContent = `Could not load ${mapState.layer}: ${err.message}. Deploy tfnsw_worker_v10.zip and enable this API on your TfNSW Open Data app.`;
         if (list) list.innerHTML = `<div class="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200 leading-relaxed">
-          <strong>Not ready yet:</strong> ${err.message}<br>
+          <strong>Not ready yet:</strong> ${escapeHtml(err.message)}<br>
           Make sure you pasted the new <code>tfnsw_worker.js</code> (from <code>tfnsw_worker_v10.zip</code>) into Cloudflare Workers and enabled the matching API in your Transport for NSW Open Data portal.
         </div>`;
       }
@@ -3640,7 +3653,7 @@
         if (el) el.classList.add('hidden');
         return;
       }
-      const top = d.delayed.slice(0, 4).map(t => `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 font-semibold">${t.routeId || 'Train'} +${t.delayMin}m${t.skippedStops ? ` (${t.skippedStops} skipped)` : ''}</span>`).join(' ');
+      const top = d.delayed.slice(0, 4).map(t => `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 font-semibold">${escapeHtml(t.routeId || 'Train')} +${escapeHtml(t.delayMin)}m${t.skippedStops ? ` (${escapeHtml(t.skippedStops)} skipped)` : ''}</span>`).join(' ');
       el.innerHTML = `<div class="text-xs font-bold text-amber-200">GTFS-RT Trip Updates: ${d.delayedCount} delayed trips right now</div><div class="flex flex-wrap gap-1.5 text-[11px]">${top}</div>`;
       el.classList.remove('hidden');
     }
@@ -3688,7 +3701,7 @@
             const carHtml = (v.carriages || []).length
               ? `<div style="margin-top:6px;font-size:11px;"><strong>Carriages:</strong><div style="display:flex;gap:3px;margin-top:3px;">${v.carriages.map(c => `<span style="display:inline-block;width:14px;height:10px;border-radius:2px;background:${crowdMeta(c.occupancy, c.occupancyPct).color};" title="Car ${c.seq}: ${crowdMeta(c.occupancy, c.occupancyPct).label}"></span>`).join('')}</div></div>`
               : '';
-            marker.bindPopup(`<div style="font-family:Inter,sans-serif;min-width:160px;"><strong>${v.label}</strong><br><span style="font-size:11px;">${v.routeId || mapState.layer} • ${v.speedKmh != null ? v.speedKmh + ' km/h' : v.status.replace(/_/g,' ')}</span><br><span style="font-size:11px;color:${cm.color};font-weight:700;">${cm.label}</span>${carHtml}</div>`);
+            marker.bindPopup(`<div style="font-family:Inter,sans-serif;min-width:160px;"><strong>${escapeHtml(v.label)}</strong><br><span style="font-size:11px;">${escapeHtml(v.routeId || mapState.layer)} • ${v.speedKmh != null ? escapeHtml(v.speedKmh) + ' km/h' : escapeHtml(v.status.replace(/_/g,' '))}</span><br><span style="font-size:11px;color:${cm.color};font-weight:700;">${cm.label}</span>${carHtml}</div>`);
             marker.addTo(mapState.markersLayer);
             bounds.push([v.lat, v.lng]);
           }
@@ -3699,7 +3712,7 @@
           const lineShort = (v.routeId || '').split('_')[0] || (mapState.layer === 'metro' ? 'M1' : 'Train');
           return `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">${lineBadge(lineShort, 'xs')} <span class="text-sm font-bold text-white">${v.label}</span></div>
+              <div class="flex items-center gap-2">${lineBadge(lineShort, 'xs')} <span class="text-sm font-bold text-white">${escapeHtml(v.label)}</span></div>
               <span class="px-2 py-0.5 rounded-full border text-[11px] font-bold ${cm.cls}">${cm.label}</span>
             </div>
             <div class="text-xs text-slate-400 flex flex-wrap gap-x-3 gap-y-1">
@@ -3722,7 +3735,7 @@
             const pct = c.total ? Math.round((c.available / c.total) * 100) : 0;
             const col = pct > 25 ? '#10b981' : pct > 10 ? '#f59e0b' : '#f43f5e';
             const m = L.circleMarker([c.lat, c.lng], { radius: 8, fillColor: col, color: '#0f172a', weight: 2, fillOpacity: 0.95 });
-            m.bindPopup(`<strong>${c.name}</strong><br>${c.available} free / ${c.total} spots`);
+            m.bindPopup(`<strong>${escapeHtml(c.name)}</strong><br>${escapeHtml(c.available)} free / ${escapeHtml(c.total)} spots`);
             m.addTo(mapState.markersLayer);
             bounds.push([c.lat, c.lng]);
           }
@@ -3733,7 +3746,7 @@
           const barCol = pct > 25 ? 'bg-emerald-400' : pct > 10 ? 'bg-amber-400' : 'bg-rose-500';
           return `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <div class="text-sm font-bold text-white">${c.name}</div>
+              <div class="text-sm font-bold text-white">${escapeHtml(c.name)}</div>
               <div class="text-sm font-extrabold ${pct > 25 ? 'text-emerald-300' : pct > 10 ? 'text-amber-300' : 'text-rose-300'}">${c.available} free</div>
             </div>
             <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full ${barCol}" style="width:${pct}%"></div></div>
@@ -3749,16 +3762,16 @@
         items.forEach(h => {
           if (h.lat != null && h.lng != null && mapState.markersLayer) {
             const m = L.circleMarker([h.lat, h.lng], { radius: 7, fillColor: '#f59e0b', color: '#0f172a', weight: 2, fillOpacity: 0.95 });
-            m.bindPopup(`<strong>${h.title}</strong><br>${[h.road, h.suburb].filter(Boolean).join(', ')}<br><small>${h.advice}</small>`);
+            m.bindPopup(`<strong>${escapeHtml(h.title)}</strong><br>${escapeHtml([h.road, h.suburb].filter(Boolean).join(', '))}<br><small>${escapeHtml(h.advice)}</small>`);
             m.addTo(mapState.markersLayer);
             bounds.push([h.lat, h.lng]);
           }
         });
 
         list.innerHTML = items.slice(0, 25).map(h => `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-1.5">
-          <div class="text-sm font-bold text-amber-200">${h.title}</div>
-          <div class="text-xs text-slate-300">${[h.road, h.suburb].filter(Boolean).join(', ') || 'NSW'}</div>
-          ${h.advice ? `<p class="text-xs text-slate-400 leading-relaxed">${h.advice}</p>` : ''}
+          <div class="text-sm font-bold text-amber-200">${escapeHtml(h.title)}</div>
+          <div class="text-xs text-slate-300">${escapeHtml([h.road, h.suburb].filter(Boolean).join(', ') || 'NSW')}</div>
+          ${h.advice ? `<p class="text-xs text-slate-400 leading-relaxed">${escapeHtml(h.advice)}</p>` : ''}
         </div>`).join('') || `<div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-xs text-slate-400">No active hazards for this category.</div>`;
       } else if (mapState.layer === 'cameras') {
         const items = (data.cameras || []).filter(c => !q || `${c.title} ${c.region} ${c.view}`.toLowerCase().includes(q));
@@ -3769,17 +3782,17 @@
         items.forEach(c => {
           if (c.lat != null && c.lng != null && mapState.markersLayer) {
             const m = L.circleMarker([c.lat, c.lng], { radius: 6, fillColor: '#38bdf8', color: '#0f172a', weight: 2, fillOpacity: 0.95 });
-            m.bindPopup(`<strong>${c.title}</strong><br>${c.view || ''}<br><img src="${c.imageUrl}" style="width:200px;border-radius:8px;margin-top:6px;" />`);
+            m.bindPopup(`<strong>${escapeHtml(c.title)}</strong><br>${escapeHtml(c.view || '')}${safeHttpsUrl(c.imageUrl) ? `<br><img src="${safeHttpsUrl(c.imageUrl)}" style="width:200px;border-radius:8px;margin-top:6px;" />` : ''}`);
             m.addTo(mapState.markersLayer);
             bounds.push([c.lat, c.lng]);
           }
         });
 
         list.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${items.slice(0, 12).map(c => `<div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-          <img src="${c.imageUrl}" alt="${c.title}" loading="lazy" class="w-full h-36 object-cover bg-slate-950" />
+          <img src="${safeHttpsUrl(c.imageUrl)}" alt="${escapeHtml(c.title)}" loading="lazy" referrerpolicy="no-referrer" class="w-full h-36 object-cover bg-slate-950" />
           <div class="p-3">
-            <div class="text-xs font-bold text-white truncate">${c.title}</div>
-            <div class="text-[11px] text-slate-400 truncate">${c.region} • ${c.view}</div>
+            <div class="text-xs font-bold text-white truncate">${escapeHtml(c.title)}</div>
+            <div class="text-[11px] text-slate-400 truncate">${escapeHtml(c.region)} • ${escapeHtml(c.view)}</div>
           </div>
         </div>`).join('')}</div>`;
       } else if (mapState.layer === 'fuel') {
@@ -3789,7 +3802,7 @@
           mapState.lastSummary = 'FuelCheck is ready to connect once you add your free NSW Fuel API key to Cloudflare Workers.';
           list.innerHTML = `<div class="p-4 rounded-2xl bg-slate-900 border border-sky-500/30 text-xs text-slate-300 space-y-2 leading-relaxed">
             <div class="font-bold text-white text-sm">Turn on FuelCheck NSW prices</div>
-            <p>${data.message}</p>
+            <p>${escapeHtml(data.message)}</p>
             <a href="https://api.nsw.gov.au/Product/Index/22" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-sky-400 hover:underline font-semibold">Open NSW Fuel API Portal &rarr;</a>
           </div>`;
         } else {
@@ -3799,13 +3812,13 @@
           items.forEach(p => {
             if (p.lat != null && p.lng != null && mapState.markersLayer) {
               const m = L.circleMarker([p.lat, p.lng], { radius: 7, fillColor: '#22c55e', color: '#0f172a', weight: 2, fillOpacity: 0.95 });
-              m.bindPopup(`<strong>${p.name}</strong><br>${p.fuelType}: <strong>${p.priceCents.toFixed(1)}c/L</strong><br><small>${p.address}</small>`);
+              m.bindPopup(`<strong>${escapeHtml(p.name)}</strong><br>${escapeHtml(p.fuelType)}: <strong>${p.priceCents.toFixed(1)}c/L</strong><br><small>${escapeHtml(p.address)}</small>`);
               m.addTo(mapState.markersLayer);
               bounds.push([p.lat, p.lng]);
             }
           });
           list.innerHTML = items.map(p => `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-2">
-            <div><div class="text-sm font-bold text-white">${p.name}</div><div class="text-xs text-slate-400">${p.brand} • ${p.address}</div></div>
+            <div><div class="text-sm font-bold text-white">${escapeHtml(p.name)}</div><div class="text-xs text-slate-400">${escapeHtml(p.brand)} • ${escapeHtml(p.address)}</div></div>
             <div class="text-lg font-extrabold text-emerald-300 shrink-0">${p.priceCents.toFixed(1)}¢</div>
           </div>`).join('');
         }
